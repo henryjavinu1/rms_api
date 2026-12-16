@@ -14,7 +14,11 @@ interface AuthStatusRow {
  * Routes that must remain publicly reachable without a Bearer token.
  * Exact-path match against req.originalUrl (no prefix/wildcard matching).
  */
-const PUBLIC_PATHS = ['/api/v1/health', '/api/v1/security/auth/login'];
+const PUBLIC_PATHS = [
+  '/api/v1/health',
+  '/api/v1/security/auth/login',
+  '/api/v1/security/auth/login-pin',
+];
 
 export async function validarJwt(
   req: Request,

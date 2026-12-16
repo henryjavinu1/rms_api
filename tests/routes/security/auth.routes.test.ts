@@ -113,7 +113,7 @@ describe('Security auth routes — public reachability + validation', () => {
     mockedQuery.mockResolvedValueOnce([{ result: fnLoginPinResult }]);
 
     const res = await request(server, 'POST', '/api/v1/security/auth/login-pin', {
-      idBranch: '11111111-1111-1111-1111-111111111111',
+      idBranch: 'c3f1a7e4-9b2d-4e5f-8a3c-1234567890ab',
       pinCode: '1234',
     });
 
@@ -139,7 +139,7 @@ describe('Security auth routes — public reachability + validation', () => {
     mockedQuery.mockRejectedValueOnce(pgError);
 
     const res = await request(server, 'POST', '/api/v1/security/auth/login-pin', {
-      idBranch: '11111111-1111-1111-1111-111111111111',
+      idBranch: 'c3f1a7e4-9b2d-4e5f-8a3c-1234567890ab',
       pinCode: '0000',
     });
 

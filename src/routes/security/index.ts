@@ -3,6 +3,7 @@ import authRoutes from '@/routes/security/auth.routes';
 import catalogsRoutes from '@/routes/security/catalogs.routes';
 import companyTaxProfileRoutes from '@/routes/security/companyTaxProfile.routes';
 import employeesRoutes from '@/routes/security/employees.routes';
+import fiscalAuthorizationsRoutes from '@/routes/security/fiscalAuthorizations.routes';
 import paymentMethodsRoutes from '@/routes/security/paymentMethods.routes';
 import rolesRoutes from '@/routes/security/roles.routes';
 import taxRatesRoutes from '@/routes/security/taxRates.routes';
@@ -17,6 +18,7 @@ router.use('/employees', employeesRoutes);
 router.use('/company-tax-profile', companyTaxProfileRoutes);
 router.use('/tax-rates', taxRatesRoutes);
 router.use('/payment-methods', paymentMethodsRoutes);
+router.use('/fiscal-authorizations', fiscalAuthorizationsRoutes);
 router.use('/catalogs', catalogsRoutes);
 
 export default router;

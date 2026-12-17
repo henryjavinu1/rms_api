@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import auditLogRoutes from '@/routes/security/auditLog.routes';
 import authRoutes from '@/routes/security/auth.routes';
 import catalogsRoutes from '@/routes/security/catalogs.routes';
 import companyTaxProfileRoutes from '@/routes/security/companyTaxProfile.routes';
@@ -19,6 +20,7 @@ router.use('/company-tax-profile', companyTaxProfileRoutes);
 router.use('/tax-rates', taxRatesRoutes);
 router.use('/payment-methods', paymentMethodsRoutes);
 router.use('/fiscal-authorizations', fiscalAuthorizationsRoutes);
+router.use('/audit-log', auditLogRoutes);
 router.use('/catalogs', catalogsRoutes);
 
 export default router;

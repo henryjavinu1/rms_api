@@ -17,6 +17,7 @@ import {
   UpdateProductDto,
 } from '@/models/inventory/products.dto';
 import productImagesRoutes from '@/routes/inventory/productImages.routes';
+import productModifierGroupsRoutes from '@/routes/inventory/productModifierGroups.routes';
 
 const router = Router();
 
@@ -35,5 +36,13 @@ router.delete('/:id', remove);
  * ownership instead of a flat `/product-images?idProduct=...` route.
  */
 router.use('/:idProduct/images', productImagesRoutes);
+
+/**
+ * PR-07 PRODUCT ↔ MODIFIER GROUPS, nested under its owning product —
+ * `fn_get_product_modifier_groups`/`ps_set_product_modifier_groups` both
+ * filter/scope by `p_id_product`, same ownership criterion already used
+ * for `/images` above.
+ */
+router.use('/:idProduct/modifier-groups', productModifierGroupsRoutes);
 
 export default router;

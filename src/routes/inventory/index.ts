@@ -15,7 +15,10 @@ import warehouseTypesRoutes from '@/routes/inventory/warehouseTypes.routes';
 
 // This file aggregates every inventory-module sub-router. Mounted once as
 // `/inventory` from `src/routes/index.ts`, behind the global `validarJwt`
-// gate. Future PRs (suppliers-contacts-banking, purchase-orders-receipts)
+// gate. `supplierContacts.routes.ts`/`supplierBankAccounts.routes.ts` are
+// NOT listed here — they are mounted nested inside `suppliers.routes.ts`
+// (see that file), same pattern as PR-05's `productImages.routes.ts`
+// nested under `products.routes.ts`. Future PRs (purchase-orders-receipts)
 // each add one more `router.use(...)` line here — same aggregation pattern
 // as `src/routes/config/index.ts`.
 const router = Router();

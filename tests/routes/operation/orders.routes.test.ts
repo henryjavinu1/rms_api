@@ -87,6 +87,9 @@ function requestWithHeaders(
 const ID_BRANCH = '11111111-1111-4111-a111-111111111111';
 const ID_ORDER = '22222222-2222-4222-a222-222222222222';
 const ID_ORDER_ITEM = '77777777-7777-4777-a777-777777777777';
+const ID_SUPERVISOR = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+const ID_TABLE_DEST = 'bbbbbbbb-bbbb-4bbb-abbb-bbbbbbbbbbbb';
+const ID_ORDER_DEST = 'dddddddd-dddd-4ddd-addd-dddddddddddd';
 
 describe('Operation orders routes — JWT-protected + validation', () => {
   let server: http.Server;
@@ -359,6 +362,295 @@ describe('Operation orders routes — JWT-protected + validation', () => {
 
   it(`DELETE /api/v1/operation/orders/items/${ID_ORDER_ITEM} requires a Bearer token`, async () => {
     const res = await request(server, 'DELETE', `/api/v1/operation/orders/items/${ID_ORDER_ITEM}`);
+
+    expect(res.status).toBe(401);
+    expect(mockedQuery).not.toHaveBeenCalled();
+  });
+
+  it(`POST /api/v1/operation/orders/items/${ID_ORDER_ITEM}/cancel-authorized returns 200, forwarding req.auth.idUser as cancelled_by`, async () => {
+    mockedQuery
+      .mockResolvedValueOnce([{ o_is_valid: true, o_permissions: [] }])
+      .mockResolvedValueOnce([{ result: ID_ORDER }]);
+
+    const res = await requestWithHeaders(
+      server,
+      'POST',
+      `/api/v1/operation/orders/items/${ID_ORDER_ITEM}/cancel-authorized`,
+      { cancelReason: 'Cliente cambió de opinión', authorizedBy: ID_SUPERVISOR },
+      authHeader('waiter-1'),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedQuery).toHaveBeenNthCalledWith(
+      2,
+      'SELECT operation.ps_cancel_order_item_authorized($1, $2, $3, $4, $5) AS result',
+      [ID_ORDER_ITEM, 'Cliente cambió de opinión', 'waiter-1', ID_SUPERVISOR, null],
+    );
+  });
+
+  it(`POST /api/v1/operation/orders/items/${ID_ORDER_ITEM}/cancel-authorized returns 400 when authorizedBy is missing (DTO validation)`, async () => {
+    mockedQuery.mockResolvedValueOnce([{ o_is_valid: true, o_permissions: [] }]);
+
+    const res = await requestWithHeaders(
+      server,
+      'POST',
+      `/api/v1/operation/orders/items/${ID_ORDER_ITEM}/cancel-authorized`,
+      { cancelReason: 'motivo' },
+      authHeader(),
+    );
+
+    expect(res.status).toBe(400);
+    expect(mockedQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it(`POST /api/v1/operation/orders/${ID_ORDER}/send-to-kitchen returns 200 with the kitchen tickets/items counters`, async () => {
+    mockedQuery
+      .mockResolvedValueOnce([{ o_is_valid: true, o_permissions: [] }])
+      .mockResolvedValueOnce([{ o_kitchen_tickets_created: 1, o_items_sent: 3 }]);
+
+    const res = await requestWithHeaders(
+      server,
+      'POST',
+      `/api/v1/operation/orders/${ID_ORDER}/send-to-kitchen`,
+      {},
+      authHeader(),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedQuery).toHaveBeenNthCalledWith(
+      2,
+      'SELECT * FROM operation.ps_send_order_to_kitchen($1, $2)',
+      [ID_ORDER, null],
+    );
+  });
+
+  it(`POST /api/v1/operation/orders/${ID_ORDER}/send-to-kitchen returns 400 (not 401) when there are no pending items (P0001)`, async () => {
+    const pgError = new Error('No hay ítems pendientes de envío.') as Error & { code?: string };
+    pgError.code = 'P0001';
+    mockedQuery
+      .mockResolvedValueOnce([{ o_is_valid: true, o_permissions: [] }])
+      .mockRejectedValueOnce(pgError);
+
+    const res = await requestWithHeaders(
+      server,
+      'POST',
+      `/api/v1/operation/orders/${ID_ORDER}/send-to-kitchen`,
+      {},
+      authHeader(),
+    );
+
+    expect(res.status).toBe(400);
+  });
+
+  it(`POST /api/v1/operation/orders/items/${ID_ORDER_ITEM}/mark-delivered returns 200 on success`, async () => {
+    mockedQuery
+      .mockResolvedValueOnce([{ o_is_valid: true, o_permissions: [] }])
+      .mockResolvedValueOnce([{ result: ID_ORDER_ITEM }]);
+
+    const res = await requestWithHeaders(
+      server,
+      'POST',
+      `/api/v1/operation/orders/items/${ID_ORDER_ITEM}/mark-delivered`,
+      undefined,
+      authHeader(),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedQuery).toHaveBeenNthCalledWith(
+      2,
+      'SELECT operation.ps_mark_item_delivered($1) AS result',
+      [ID_ORDER_ITEM],
+    );
+  });
+
+  it(`POST /api/v1/operation/orders/${ID_ORDER}/request-account returns 200 on success`, async () => {
+    mockedQuery
+      .mockResolvedValueOnce([{ o_is_valid: true, o_permissions: [] }])
+      .mockResolvedValueOnce([{ result: ID_ORDER }]);
+
+    const res = await requestWithHeaders(
+      server,
+      'POST',
+      `/api/v1/operation/orders/${ID_ORDER}/request-account`,
+      undefined,
+      authHeader(),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedQuery).toHaveBeenNthCalledWith(
+      2,
+      'SELECT operation.ps_request_account($1) AS result',
+      [ID_ORDER],
+    );
+  });
+
+  it(`POST /api/v1/operation/orders/${ID_ORDER}/resume returns 200 on success`, async () => {
+    mockedQuery
+      .mockResolvedValueOnce([{ o_is_valid: true, o_permissions: [] }])
+      .mockResolvedValueOnce([{ result: ID_ORDER }]);
+
+    const res = await requestWithHeaders(
+      server,
+      'POST',
+      `/api/v1/operation/orders/${ID_ORDER}/resume`,
+      undefined,
+      authHeader(),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedQuery).toHaveBeenNthCalledWith(
+      2,
+      'SELECT operation.ps_resume_order($1) AS result',
+      [ID_ORDER],
+    );
+  });
+
+  it(`POST /api/v1/operation/orders/${ID_ORDER}/cancel returns 200, forwarding req.auth.idUser as cancelled_by`, async () => {
+    mockedQuery
+      .mockResolvedValueOnce([{ o_is_valid: true, o_permissions: [] }])
+      .mockResolvedValueOnce([{ result: ID_ORDER }]);
+
+    const res = await requestWithHeaders(
+      server,
+      'POST',
+      `/api/v1/operation/orders/${ID_ORDER}/cancel`,
+      { reason: 'Cliente se retiró', authorizedBy: ID_SUPERVISOR },
+      authHeader('cashier-1'),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedQuery).toHaveBeenNthCalledWith(
+      2,
+      'SELECT operation.ps_cancel_order($1, $2, $3, $4) AS result',
+      [ID_ORDER, 'Cliente se retiró', 'cashier-1', ID_SUPERVISOR],
+    );
+  });
+
+  it(`POST /api/v1/operation/orders/${ID_ORDER}/cancel returns 400 when reason is missing (DTO validation)`, async () => {
+    mockedQuery.mockResolvedValueOnce([{ o_is_valid: true, o_permissions: [] }]);
+
+    const res = await requestWithHeaders(
+      server,
+      'POST',
+      `/api/v1/operation/orders/${ID_ORDER}/cancel`,
+      {},
+      authHeader(),
+    );
+
+    expect(res.status).toBe(400);
+    expect(mockedQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it(`POST /api/v1/operation/orders/${ID_ORDER}/move-table returns 200, forwarding req.auth.idUser as moved_by`, async () => {
+    mockedQuery
+      .mockResolvedValueOnce([{ o_is_valid: true, o_permissions: [] }])
+      .mockResolvedValueOnce([{ result: ID_ORDER }]);
+
+    const res = await requestWithHeaders(
+      server,
+      'POST',
+      `/api/v1/operation/orders/${ID_ORDER}/move-table`,
+      { toTable: ID_TABLE_DEST },
+      authHeader('waiter-1'),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedQuery).toHaveBeenNthCalledWith(
+      2,
+      'SELECT operation.ps_move_table($1, $2, $3, $4, $5) AS result',
+      [ID_ORDER, ID_TABLE_DEST, 'waiter-1', null, null],
+    );
+  });
+
+  it(`POST /api/v1/operation/orders/${ID_ORDER}/move-table returns 400 when toTable is missing (DTO validation)`, async () => {
+    mockedQuery.mockResolvedValueOnce([{ o_is_valid: true, o_permissions: [] }]);
+
+    const res = await requestWithHeaders(
+      server,
+      'POST',
+      `/api/v1/operation/orders/${ID_ORDER}/move-table`,
+      {},
+      authHeader(),
+    );
+
+    expect(res.status).toBe(400);
+    expect(mockedQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it('POST /api/v1/operation/orders/merge-tables returns 200, forwarding req.auth.idUser as moved_by (literal segment wins over /:id)', async () => {
+    mockedQuery
+      .mockResolvedValueOnce([{ o_is_valid: true, o_permissions: [] }])
+      .mockResolvedValueOnce([{ result: ID_ORDER_DEST }]);
+
+    const res = await requestWithHeaders(
+      server,
+      'POST',
+      '/api/v1/operation/orders/merge-tables',
+      { idOrderOrigin: ID_ORDER, idOrderDestination: ID_ORDER_DEST },
+      authHeader('waiter-1'),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedQuery).toHaveBeenNthCalledWith(
+      2,
+      'SELECT operation.ps_merge_tables($1, $2, $3, $4, $5) AS result',
+      [ID_ORDER, ID_ORDER_DEST, 'waiter-1', null, null],
+    );
+  });
+
+  it('POST /api/v1/operation/orders/merge-tables returns 400 when idOrderDestination is missing (DTO validation)', async () => {
+    mockedQuery.mockResolvedValueOnce([{ o_is_valid: true, o_permissions: [] }]);
+
+    const res = await requestWithHeaders(
+      server,
+      'POST',
+      '/api/v1/operation/orders/merge-tables',
+      { idOrderOrigin: ID_ORDER },
+      authHeader(),
+    );
+
+    expect(res.status).toBe(400);
+    expect(mockedQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it('POST /api/v1/operation/orders/transfer-items returns 200, forwarding req.auth.idUser as moved_by (literal segment wins over /:id)', async () => {
+    mockedQuery
+      .mockResolvedValueOnce([{ o_is_valid: true, o_permissions: [] }])
+      .mockResolvedValueOnce([{ result: 1 }]);
+
+    const res = await requestWithHeaders(
+      server,
+      'POST',
+      '/api/v1/operation/orders/transfer-items',
+      { itemIds: [ID_ORDER_ITEM], idOrderDestination: ID_ORDER_DEST },
+      authHeader('waiter-1'),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedQuery).toHaveBeenNthCalledWith(
+      2,
+      'SELECT operation.ps_transfer_order_items($1, $2, $3, $4) AS result',
+      [[ID_ORDER_ITEM], ID_ORDER_DEST, 'waiter-1', null],
+    );
+  });
+
+  it('POST /api/v1/operation/orders/transfer-items returns 400 when itemIds is missing (DTO validation)', async () => {
+    mockedQuery.mockResolvedValueOnce([{ o_is_valid: true, o_permissions: [] }]);
+
+    const res = await requestWithHeaders(
+      server,
+      'POST',
+      '/api/v1/operation/orders/transfer-items',
+      { idOrderDestination: ID_ORDER_DEST },
+      authHeader(),
+    );
+
+    expect(res.status).toBe(400);
+    expect(mockedQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it('POST /api/v1/operation/orders/transfer-items requires a Bearer token', async () => {
+    const res = await request(server, 'POST', '/api/v1/operation/orders/transfer-items');
 
     expect(res.status).toBe(401);
     expect(mockedQuery).not.toHaveBeenCalled();

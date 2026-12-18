@@ -14,12 +14,21 @@ vi.mock('@/helpers/db.helper', () => ({
 import { query } from '@/helpers/db.helper';
 import {
   addOrderItem,
+  cancelOrder,
+  cancelOrderItemAuthorized,
   createOrder,
   getOrderByIdFull,
   getOrdersFilters,
+  markItemDelivered,
+  mergeTables,
+  moveTable,
   nextOrderNumber,
   recalculateOrderTotals,
   removeOrderItem,
+  requestAccount,
+  resumeOrder,
+  sendOrderToKitchen,
+  transferOrderItems,
   updateOrderItemQuantity,
 } from '@/services/operation/orders.service';
 
@@ -33,6 +42,12 @@ const ID_CUSTOMER = '55555555-5555-4555-a555-555555555555';
 const ID_PRODUCT = '66666666-6666-4666-a666-666666666666';
 const ID_ORDER_ITEM = '77777777-7777-4777-a777-777777777777';
 const ID_MODIFIER = '88888888-8888-4888-a888-888888888888';
+const ID_USER = '99999999-9999-4999-a999-999999999999';
+const ID_SUPERVISOR = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+const ID_TABLE_DEST = 'bbbbbbbb-bbbb-4bbb-abbb-bbbbbbbbbbbb';
+const ID_ORDER_ORIGIN = 'cccccccc-cccc-4ccc-accc-cccccccccccc';
+const ID_ORDER_DEST = 'dddddddd-dddd-4ddd-addd-dddddddddddd';
+const ID_WAREHOUSE = 'eeeeeeee-eeee-4eee-aeee-eeeeeeeeeeee';
 
 describe('orders.service', () => {
   afterEach(() => {
@@ -190,5 +205,218 @@ describe('orders.service', () => {
       [ID_ORDER_ITEM],
     );
     expect(result).toBe('Ítem eliminado correctamente.');
+  });
+
+  it('cancelOrderItemAuthorized forwards cancelledBy from the service param + authorizedBy/idWarehouse from the dto', async () => {
+    mockedQuery.mockResolvedValueOnce([{ result: ID_ORDER }]);
+
+    const result = await cancelOrderItemAuthorized(
+      ID_ORDER_ITEM,
+      { cancelReason: 'Cliente cambió de opinión', authorizedBy: ID_SUPERVISOR, idWarehouse: ID_WAREHOUSE },
+      ID_USER,
+    );
+
+    expect(mockedQuery).toHaveBeenCalledWith(
+      'SELECT operation.ps_cancel_order_item_authorized($1, $2, $3, $4, $5) AS result',
+      [ID_ORDER_ITEM, 'Cliente cambió de opinión', ID_USER, ID_SUPERVISOR, ID_WAREHOUSE],
+    );
+    expect(result).toBe(ID_ORDER);
+  });
+
+  it('cancelOrderItemAuthorized defaults idWarehouse to null when omitted', async () => {
+    mockedQuery.mockResolvedValueOnce([{ result: ID_ORDER }]);
+
+    await cancelOrderItemAuthorized(
+      ID_ORDER_ITEM,
+      { cancelReason: 'Error de pedido', authorizedBy: ID_SUPERVISOR },
+      ID_USER,
+    );
+
+    expect(mockedQuery).toHaveBeenCalledWith(
+      'SELECT operation.ps_cancel_order_item_authorized($1, $2, $3, $4, $5) AS result',
+      [ID_ORDER_ITEM, 'Error de pedido', ID_USER, ID_SUPERVISOR, null],
+    );
+  });
+
+  it('sendOrderToKitchen reads the full row (RETURNS TABLE)', async () => {
+    mockedQuery.mockResolvedValueOnce([
+      { o_kitchen_tickets_created: 2, o_items_sent: 5 },
+    ]);
+
+    const result = await sendOrderToKitchen(ID_ORDER, { idWarehouse: ID_WAREHOUSE });
+
+    expect(mockedQuery).toHaveBeenCalledWith(
+      'SELECT * FROM operation.ps_send_order_to_kitchen($1, $2)',
+      [ID_ORDER, ID_WAREHOUSE],
+    );
+    expect(result).toEqual({ o_kitchen_tickets_created: 2, o_items_sent: 5 });
+  });
+
+  it('sendOrderToKitchen defaults idWarehouse to null when omitted', async () => {
+    mockedQuery.mockResolvedValueOnce([{ o_kitchen_tickets_created: 1, o_items_sent: 1 }]);
+
+    await sendOrderToKitchen(ID_ORDER, {});
+
+    expect(mockedQuery).toHaveBeenCalledWith(
+      'SELECT * FROM operation.ps_send_order_to_kitchen($1, $2)',
+      [ID_ORDER, null],
+    );
+  });
+
+  it('markItemDelivered reads rows[0].result (scalar uuid)', async () => {
+    mockedQuery.mockResolvedValueOnce([{ result: ID_ORDER_ITEM }]);
+
+    const result = await markItemDelivered(ID_ORDER_ITEM);
+
+    expect(mockedQuery).toHaveBeenCalledWith(
+      'SELECT operation.ps_mark_item_delivered($1) AS result',
+      [ID_ORDER_ITEM],
+    );
+    expect(result).toBe(ID_ORDER_ITEM);
+  });
+
+  it('requestAccount reads rows[0].result (scalar uuid)', async () => {
+    mockedQuery.mockResolvedValueOnce([{ result: ID_ORDER }]);
+
+    const result = await requestAccount(ID_ORDER);
+
+    expect(mockedQuery).toHaveBeenCalledWith(
+      'SELECT operation.ps_request_account($1) AS result',
+      [ID_ORDER],
+    );
+    expect(result).toBe(ID_ORDER);
+  });
+
+  it('resumeOrder reads rows[0].result (scalar uuid)', async () => {
+    mockedQuery.mockResolvedValueOnce([{ result: ID_ORDER }]);
+
+    const result = await resumeOrder(ID_ORDER);
+
+    expect(mockedQuery).toHaveBeenCalledWith(
+      'SELECT operation.ps_resume_order($1) AS result',
+      [ID_ORDER],
+    );
+    expect(result).toBe(ID_ORDER);
+  });
+
+  it('cancelOrder forwards cancelledBy from the service param + authorizedBy from the dto', async () => {
+    mockedQuery.mockResolvedValueOnce([{ result: ID_ORDER }]);
+
+    const result = await cancelOrder(
+      ID_ORDER,
+      { reason: 'Cliente se retiró', authorizedBy: ID_SUPERVISOR },
+      ID_USER,
+    );
+
+    expect(mockedQuery).toHaveBeenCalledWith(
+      'SELECT operation.ps_cancel_order($1, $2, $3, $4) AS result',
+      [ID_ORDER, 'Cliente se retiró', ID_USER, ID_SUPERVISOR],
+    );
+    expect(result).toBe(ID_ORDER);
+  });
+
+  it('cancelOrder defaults authorizedBy to null when omitted', async () => {
+    mockedQuery.mockResolvedValueOnce([{ result: ID_ORDER }]);
+
+    await cancelOrder(ID_ORDER, { reason: 'Pedido duplicado' }, ID_USER);
+
+    expect(mockedQuery).toHaveBeenCalledWith(
+      'SELECT operation.ps_cancel_order($1, $2, $3, $4) AS result',
+      [ID_ORDER, 'Pedido duplicado', ID_USER, null],
+    );
+  });
+
+  it('moveTable forwards movedBy from the service param + reason/authorizedBy from the dto', async () => {
+    mockedQuery.mockResolvedValueOnce([{ result: ID_ORDER }]);
+
+    const result = await moveTable(
+      ID_ORDER,
+      { toTable: ID_TABLE_DEST, reason: 'Cliente pidió cambio', authorizedBy: ID_SUPERVISOR },
+      ID_USER,
+    );
+
+    expect(mockedQuery).toHaveBeenCalledWith(
+      'SELECT operation.ps_move_table($1, $2, $3, $4, $5) AS result',
+      [ID_ORDER, ID_TABLE_DEST, ID_USER, 'Cliente pidió cambio', ID_SUPERVISOR],
+    );
+    expect(result).toBe(ID_ORDER);
+  });
+
+  it('moveTable defaults reason/authorizedBy to null when omitted', async () => {
+    mockedQuery.mockResolvedValueOnce([{ result: ID_ORDER }]);
+
+    await moveTable(ID_ORDER, { toTable: ID_TABLE_DEST }, ID_USER);
+
+    expect(mockedQuery).toHaveBeenCalledWith(
+      'SELECT operation.ps_move_table($1, $2, $3, $4, $5) AS result',
+      [ID_ORDER, ID_TABLE_DEST, ID_USER, null, null],
+    );
+  });
+
+  it('mergeTables forwards movedBy from the service param + reason/authorizedBy from the dto', async () => {
+    mockedQuery.mockResolvedValueOnce([{ result: ID_ORDER_DEST }]);
+
+    const result = await mergeTables(
+      {
+        idOrderOrigin: ID_ORDER_ORIGIN,
+        idOrderDestination: ID_ORDER_DEST,
+        reason: 'Mesas unidas por grupo grande',
+        authorizedBy: ID_SUPERVISOR,
+      },
+      ID_USER,
+    );
+
+    expect(mockedQuery).toHaveBeenCalledWith(
+      'SELECT operation.ps_merge_tables($1, $2, $3, $4, $5) AS result',
+      [ID_ORDER_ORIGIN, ID_ORDER_DEST, ID_USER, 'Mesas unidas por grupo grande', ID_SUPERVISOR],
+    );
+    expect(result).toBe(ID_ORDER_DEST);
+  });
+
+  it('mergeTables defaults reason/authorizedBy to null when omitted', async () => {
+    mockedQuery.mockResolvedValueOnce([{ result: ID_ORDER_DEST }]);
+
+    await mergeTables(
+      { idOrderOrigin: ID_ORDER_ORIGIN, idOrderDestination: ID_ORDER_DEST },
+      ID_USER,
+    );
+
+    expect(mockedQuery).toHaveBeenCalledWith(
+      'SELECT operation.ps_merge_tables($1, $2, $3, $4, $5) AS result',
+      [ID_ORDER_ORIGIN, ID_ORDER_DEST, ID_USER, null, null],
+    );
+  });
+
+  it('transferOrderItems forwards movedBy from the service param + itemIds as plain string[] (no cast)', async () => {
+    mockedQuery.mockResolvedValueOnce([{ result: 2 }]);
+
+    const result = await transferOrderItems(
+      {
+        itemIds: [ID_ORDER_ITEM, ID_MODIFIER],
+        idOrderDestination: ID_ORDER_DEST,
+        reason: 'Clientes se cambiaron de mesa',
+      },
+      ID_USER,
+    );
+
+    expect(mockedQuery).toHaveBeenCalledWith(
+      'SELECT operation.ps_transfer_order_items($1, $2, $3, $4) AS result',
+      [[ID_ORDER_ITEM, ID_MODIFIER], ID_ORDER_DEST, ID_USER, 'Clientes se cambiaron de mesa'],
+    );
+    expect(result).toBe(2);
+  });
+
+  it('transferOrderItems defaults reason to null when omitted', async () => {
+    mockedQuery.mockResolvedValueOnce([{ result: 1 }]);
+
+    await transferOrderItems(
+      { itemIds: [ID_ORDER_ITEM], idOrderDestination: ID_ORDER_DEST },
+      ID_USER,
+    );
+
+    expect(mockedQuery).toHaveBeenCalledWith(
+      'SELECT operation.ps_transfer_order_items($1, $2, $3, $4) AS result',
+      [[ID_ORDER_ITEM], ID_ORDER_DEST, ID_USER, null],
+    );
   });
 });

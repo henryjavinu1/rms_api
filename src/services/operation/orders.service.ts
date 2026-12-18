@@ -1,8 +1,14 @@
 import { query } from '@/helpers/db.helper';
 import {
   AddOrderItemDto,
+  CancelOrderDto,
+  CancelOrderItemAuthorizedDto,
   CreateOrderDto,
   GetOrdersFiltersDto,
+  MergeTablesDto,
+  MoveTableDto,
+  SendOrderToKitchenDto,
+  TransferOrderItemsDto,
   UpdateOrderItemQuantityDto,
 } from '@/models/operation/orders.dto';
 
@@ -177,6 +183,149 @@ export async function removeOrderItem(idOrderItem: string): Promise<string> {
   const rows = await query<QueryRow<string>>(
     'SELECT operation.ps_remove_order_item($1) AS result',
     [idOrderItem],
+  );
+  return rows[0].result;
+}
+
+/** Row shape returned by `operation.ps_send_order_to_kitchen` (RETURNS TABLE, single row). */
+export interface SendOrderToKitchenRow {
+  o_kitchen_tickets_created: number;
+  o_items_sent: number;
+}
+
+/**
+ * `ps_cancel_order_item_authorized(p_id_order_item, p_cancel_reason,
+ * p_cancelled_by, p_authorized_by, p_id_warehouse DEFAULT NULL)` RETURNS
+ * scalar uuid (the parent order id) — read via `rows[0].result`.
+ * `cancelledBy` comes from `req.auth.idUser`, forwarded by the controller
+ * (not part of the DTO — see dto comment).
+ */
+export async function cancelOrderItemAuthorized(
+  idOrderItem: string,
+  dto: CancelOrderItemAuthorizedDto,
+  cancelledBy: string,
+): Promise<string> {
+  const rows = await query<QueryRow<string>>(
+    'SELECT operation.ps_cancel_order_item_authorized($1, $2, $3, $4, $5) AS result',
+    [idOrderItem, dto.cancelReason, cancelledBy, dto.authorizedBy, dto.idWarehouse ?? null],
+  );
+  return rows[0].result;
+}
+
+/**
+ * `ps_send_order_to_kitchen(p_id_order, p_id_warehouse DEFAULT NULL)`
+ * RETURNS TABLE (single row) — read via the full `rows` array.
+ */
+export async function sendOrderToKitchen(
+  idOrder: string,
+  dto: SendOrderToKitchenDto,
+): Promise<SendOrderToKitchenRow> {
+  const rows = await query<SendOrderToKitchenRow>(
+    'SELECT * FROM operation.ps_send_order_to_kitchen($1, $2)',
+    [idOrder, dto.idWarehouse ?? null],
+  );
+  return rows[0];
+}
+
+/** `ps_mark_item_delivered(p_id_order_item)` RETURNS scalar uuid — read via `rows[0].result`. */
+export async function markItemDelivered(idOrderItem: string): Promise<string> {
+  const rows = await query<QueryRow<string>>(
+    'SELECT operation.ps_mark_item_delivered($1) AS result',
+    [idOrderItem],
+  );
+  return rows[0].result;
+}
+
+/** `ps_request_account(p_id_order)` RETURNS scalar uuid — read via `rows[0].result`. */
+export async function requestAccount(idOrder: string): Promise<string> {
+  const rows = await query<QueryRow<string>>(
+    'SELECT operation.ps_request_account($1) AS result',
+    [idOrder],
+  );
+  return rows[0].result;
+}
+
+/** `ps_resume_order(p_id_order)` RETURNS scalar uuid — read via `rows[0].result`. */
+export async function resumeOrder(idOrder: string): Promise<string> {
+  const rows = await query<QueryRow<string>>(
+    'SELECT operation.ps_resume_order($1) AS result',
+    [idOrder],
+  );
+  return rows[0].result;
+}
+
+/**
+ * `ps_cancel_order(p_id_order, p_reason, p_cancelled_by, p_authorized_by
+ * DEFAULT NULL)` RETURNS scalar uuid — read via `rows[0].result`.
+ * `cancelledBy` comes from `req.auth.idUser`, forwarded by the controller
+ * (not part of the DTO — see dto comment).
+ */
+export async function cancelOrder(
+  idOrder: string,
+  dto: CancelOrderDto,
+  cancelledBy: string,
+): Promise<string> {
+  const rows = await query<QueryRow<string>>(
+    'SELECT operation.ps_cancel_order($1, $2, $3, $4) AS result',
+    [idOrder, dto.reason, cancelledBy, dto.authorizedBy ?? null],
+  );
+  return rows[0].result;
+}
+
+/**
+ * `ps_move_table(p_id_order, p_to_table, p_moved_by, p_reason DEFAULT
+ * NULL, p_authorized_by DEFAULT NULL)` RETURNS scalar uuid — read via
+ * `rows[0].result`. `movedBy` comes from `req.auth.idUser`, forwarded by
+ * the controller (not part of the DTO — see dto comment).
+ */
+export async function moveTable(
+  idOrder: string,
+  dto: MoveTableDto,
+  movedBy: string,
+): Promise<string> {
+  const rows = await query<QueryRow<string>>(
+    'SELECT operation.ps_move_table($1, $2, $3, $4, $5) AS result',
+    [idOrder, dto.toTable, movedBy, dto.reason ?? null, dto.authorizedBy ?? null],
+  );
+  return rows[0].result;
+}
+
+/**
+ * `ps_merge_tables(p_id_order_origin, p_id_order_destination, p_moved_by,
+ * p_reason DEFAULT NULL, p_authorized_by DEFAULT NULL)` RETURNS scalar
+ * uuid — read via `rows[0].result`. `movedBy` comes from
+ * `req.auth.idUser`, forwarded by the controller (not part of the DTO —
+ * see dto comment).
+ */
+export async function mergeTables(dto: MergeTablesDto, movedBy: string): Promise<string> {
+  const rows = await query<QueryRow<string>>(
+    'SELECT operation.ps_merge_tables($1, $2, $3, $4, $5) AS result',
+    [
+      dto.idOrderOrigin,
+      dto.idOrderDestination,
+      movedBy,
+      dto.reason ?? null,
+      dto.authorizedBy ?? null,
+    ],
+  );
+  return rows[0].result;
+}
+
+/**
+ * `ps_transfer_order_items(p_item_ids uuid[], p_id_order_destination,
+ * p_moved_by, p_reason DEFAULT NULL)` RETURNS scalar integer — read via
+ * `rows[0].result`. `movedBy` comes from `req.auth.idUser`, forwarded by
+ * the controller (not part of the DTO — see dto comment). `itemIds`
+ * travels as a plain `string[]`, no manual cast — `pg` binds it to
+ * `uuid[]`.
+ */
+export async function transferOrderItems(
+  dto: TransferOrderItemsDto,
+  movedBy: string,
+): Promise<number> {
+  const rows = await query<QueryRow<number>>(
+    'SELECT operation.ps_transfer_order_items($1, $2, $3, $4) AS result',
+    [dto.itemIds, dto.idOrderDestination, movedBy, dto.reason ?? null],
   );
   return rows[0].result;
 }

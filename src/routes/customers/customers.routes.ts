@@ -16,6 +16,7 @@ import {
   ToggleCustomerStatusDto,
   UpdateCustomerDto,
 } from '@/models/customers/customers.dto';
+import customerAddressesRoutes from '@/routes/customers/customerAddresses.routes';
 
 /**
  * CUSTOMERS core [RMS 11.3], mounted at `/customers` (module root).
@@ -39,5 +40,15 @@ router.post('/', validateDto(CreateCustomerDto), create);
 router.patch('/:id', validateDto(UpdateCustomerDto), update);
 router.patch('/:id/status', validateDto(ToggleCustomerStatusDto), toggleStatus);
 router.delete('/:id', remove);
+
+/**
+ * `customer_addresses` CRUD scopes every read/write by `p_id_customer`
+ * (confirmed from `fn_get_customer_addresses`/`ps_create_customer_address`
+ * in `04_customers.sql` lines 228-261), so it is mounted nested here —
+ * same ownership-nesting criterion as PR-05's `/products/:idProduct/images`
+ * and PR-11/12's `/suppliers/:idSupplier/contacts`. customers-module PR B
+ * (last PR, closes the module).
+ */
+router.use('/:idCustomer/addresses', customerAddressesRoutes);
 
 export default router;

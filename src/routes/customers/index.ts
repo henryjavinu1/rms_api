@@ -11,9 +11,10 @@ import customersRoutes from '@/routes/customers/customers.routes';
  * at root, satellite lookups under their own segment" judgment as
  * products/categories in inventory-module).
  *
- * PR A (types + core, this PR) covers both routers above. PR B
- * (customer_addresses, nested under `/:idCustomer/addresses`) is NOT
- * mounted yet — pending next session.
+ * PR A covered both routers above (types + core). PR B (last PR, closes
+ * the module) adds `customer_addresses`, nested under
+ * `/:idCustomer/addresses` INSIDE `customersRoutes` itself
+ * (customers.routes.ts), not mounted separately here.
  */
 const router = Router();
 

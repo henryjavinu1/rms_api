@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { fail, ok } from '@/helpers/response.helper';
 import { validarJwt } from '@/middlewares/validar_jwt.middleware';
+import configRoutes from '@/routes/config';
 import securityRoutes from '@/routes/security';
 
 const router = Router();
@@ -19,6 +20,7 @@ router.get('/health', (_req, res) => {
 router.use(validarJwt);
 
 router.use('/security', securityRoutes);
+router.use('/config', configRoutes);
 
 // This 404 handler only covers requests that reach this router, pass
 // auth, but match none of its routes.

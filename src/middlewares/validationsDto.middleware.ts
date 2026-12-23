@@ -43,3 +43,31 @@ export function validateDto<T extends object>(
     next();
   };
 }
+
+/**
+ * validateQueryDto(DtoClass) transforms req.query into an instance of
+ * DtoClass and validates it. Used for GET endpoints with query-string
+ * filters (no request body to validate). On violation responds 400 via
+ * fail(). On success, req.query is replaced with the transformed
+ * instance (Express 4's req.query is a plain writable property, same
+ * contract as req.body in validateDto above) and next() is called.
+ */
+export function validateQueryDto<T extends object>(
+  dtoClass: ClassConstructor<T>,
+): RequestHandler {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const instance = plainToInstance(dtoClass, req.query);
+    const errors = await validate(instance, {
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    });
+
+    if (errors.length > 0) {
+      res.status(400).json(fail(flattenErrors(errors).join('; ') || 'Validation failed', 400));
+      return;
+    }
+
+    req.query = instance as unknown as Request['query'];
+    next();
+  };
+}

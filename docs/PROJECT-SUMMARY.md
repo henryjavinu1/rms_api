@@ -1,6 +1,6 @@
 # rms_api — Resumen del build-out (SDD, 9 fases)
 
-Construcción completa de la API de `rms` (Sistema de Gestión Integral para Restaurantes) vía Spec-Driven Development, desde el scaffold hasta el pipeline de deploy. Estado al cierre: **39 PRs apilados en GitHub, código y tests completos, infra de deploy operativa**, pendiente de revisión/merge por el humano.
+Construcción completa de la API de `rms` (Sistema de Gestión Integral para Restaurantes) vía Spec-Driven Development, desde el scaffold hasta el deploy en producción. Estado al cierre: **40 PRs mergeados a `main`, deployados y corriendo en la VPS** — `http://154.53.43.252:4001/api/v1` accesible públicamente.
 
 ## Arquitectura
 
@@ -25,10 +25,13 @@ JWT: identidad (`idUser`/`nickName`/`idRole`) sale del payload decodificado; per
 | 7/9 | cash_registers | 27 | #34–#36 |
 | 8/9 | sales | 11 | #37–#38 |
 | 9/9 | deploy/CI (`.github/workflows/deploy.yml`) | — | #39 |
+| — | docs (este resumen) | — | #40 |
 
 Total: **251 funciones PL/pgSQL** expuestas como REST (menos un puñado de helpers internos sin ruta por diseño: `fn_get_user_auth_status`, `ps_log_audit`, `fn_generate_document_number`, `fn_generate_invoice_number`, `fn_get_active_fiscal_authorization`).
 
-Cadena completa: `main ← scaffold ← security ← config ← inventory ← customers ← operation ← cash_registers ← sales ← deploy-ci`. Cada módulo grande se partió en PRs por subsección (ej. inventory en 13, siguiendo límite de ~400 líneas/PR) para mantener review manejable.
+Cadena completa (lineal, apilada): `main ← scaffold ← security ← config ← inventory ← customers ← operation ← cash_registers ← sales ← deploy-ci ← docs`. Cada módulo grande se partió en PRs por subsección (ej. inventory en 13, siguiendo límite de ~400 líneas/PR) para mantener review manejable.
+
+**Las 40 PRs están mergeadas a `main`** (único detalle cosmético: PR#2 quedó como `closed` no `merged` en el historial de GitHub — al borrar la rama base de PR#1 con `--delete-branch`, GitHub cerró PR#2 en vez de re-apuntarlo; su código quedó incluido igual al re-apuntar y mergear PR#3, que ya lo contenía por ser rama lineal descendiente).
 
 ## Resultado final
 
@@ -54,12 +57,19 @@ Ejecutado con confirmación explícita del usuario en cada paso sensible (genera
 - Secrets `DEPLOY_SSH_KEY`/`DEPLOY_HOST`/`DEPLOY_USER` configurados en el repo de GitHub.
 - Rol `rms_app` creado en Postgres (ninguna función es `SECURITY DEFINER`, así que necesita permisos directos de tabla, no solo `EXECUTE`): `GRANT USAGE` + `SELECT/INSERT/UPDATE/DELETE` en tablas + `EXECUTE` en funciones de los 8 schemas, más `ALTER DEFAULT PRIVILEGES` para que objetos futuros también queden accesibles.
 - `/home/deploy/apps/rms-api/.env` escrito con credenciales reales, conexión probada de punta a punta (`psql` + llamada real a una función).
+- Puerto `4001/tcp` abierto en `ufw` (IPv4+IPv6, mismo criterio que `3000`/`4000` de SmartPOS: abierto a cualquiera, no restringido como Postgres).
 
 El `CLAUDE.md` del proyecto tenía toda la sección de comandos/Plan A/Plan B/base de datos copiada literal de SmartPOS Cloud sin adaptar (puerto, nombre de proceso, directorio, nombre de rol, lista de schemas) — corregido durante esta fase; seguirlo tal cual antes de la corrección hubiera pisado la otra app en la misma VPS.
 
-## Pendiente (fuera de esta sesión)
+## Estado en producción (verificado)
 
-- Revisar y mergear los 39 PRs (decisión del usuario: todos al final, no uno por uno).
-- `rms_api/env.example.txt` sigue sin renombrar a `.env.example` (bloqueo de permisos de sandbox sobre archivos `.env*`, requiere acción manual del usuario).
+- Las 40 PRs mergeadas a `main` (ver nota sobre PR#2 arriba).
+- 2 corridas reales de `Deploy API` en GitHub Actions, ambas `success` (la del merge de PR#39, que agregó el workflow, y la de PR#40 — redundante pero inocua, mismo código).
+- `pm2 list` en la VPS: `rms-api` **online, 0 restarts**, sin pisar `smartpos-api` (que sigue online con su propio historial de restarts, sin tocar).
+- `curl http://154.53.43.252:4001/api/v1/health` → `200`, tanto desde dentro de la VPS como desde afuera.
+
+## Pendiente
+
+- `rms_api/env.example.txt` sigue sin renombrar a `.env.example` en el repo (bloqueo de permisos de sandbox sobre archivos `.env*` durante esta sesión, requiere acción manual del usuario) — el `.env` real en la VPS sí está completo y funcionando.
 - `database/*.sql` sigue sin commitear a git (fuera de alcance de las fases de código).
 - Seed de `security.permissions` — hoy no hay datos, por eso `requirePermission` no se usa en ningún módulo (decisión explícita, documentada módulo por módulo, revisar cuando se decida poblar el catálogo de permisos).

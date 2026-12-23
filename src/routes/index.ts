@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { fail, ok } from '@/helpers/response.helper';
 import { validarJwt } from '@/middlewares/validar_jwt.middleware';
+import securityRoutes from '@/routes/security';
 
 const router = Router();
 
@@ -11,12 +12,16 @@ router.get('/health', (_req, res) => {
 
 // Everything else under /api/v1 requires a valid, still-active session.
 // PUBLIC_PATHS inside validarJwt carries the exact-path allowlist (health,
-// future login route) so this stays a single global gate per prefix.
+// security/auth/login, security/auth/login-pin) so this stays a single
+// global gate per prefix — security/auth/* is mounted AFTER validarJwt on
+// purpose: future protected security routes (PR-2..8) stay JWT-gated by
+// default, only the two exact auth paths bypass it via PUBLIC_PATHS.
 router.use(validarJwt);
 
-// No business-module routes are registered in this scaffold (see Scope
-// Exclusion requirement). This 404 handler only covers requests that
-// reach this router, pass auth, but match none of its routes.
+router.use('/security', securityRoutes);
+
+// This 404 handler only covers requests that reach this router, pass
+// auth, but match none of its routes.
 router.use((req, res) => {
   res.status(404).json(fail(`Not Found: ${req.originalUrl}`, 404));
 });

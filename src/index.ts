@@ -1,3 +1,4 @@
+import path from 'node:path';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { Application } from 'express';
@@ -21,13 +22,20 @@ export class Server {
   /**
    * Registers body-parsers -> cors -> cookie-parser -> static, in that
    * exact order, BEFORE routes() is called.
+   *
+   * `/uploads` is served statically and PUBLICLY (no `validarJwt` gate,
+   * same posture as `/api/v1/health`) because it only ever contains
+   * server-generated, re-encoded image files (company logo, future
+   * product images) written by `saveCompanyLogoFile` — never raw
+   * client-controlled filenames or buffers. `express.static` itself
+   * rejects `..` traversal attempts in the request path.
    */
   private middlewares(): void {
     this.app.use(express.json());
     this.app.use(express.urlencoded({ extended: true }));
     this.app.use(cors());
     this.app.use(cookieParser());
-    // No static assets served by this scaffold; reserved for future phases.
+    this.app.use('/uploads', express.static(path.join(__dirname, 'public', 'uploads')));
   }
 
   /**

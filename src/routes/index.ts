@@ -6,6 +6,7 @@ import configRoutes from '@/routes/config';
 import customersRoutes from '@/routes/customers';
 import inventoryRoutes from '@/routes/inventory';
 import operationRoutes from '@/routes/operation';
+import salesRoutes from '@/routes/sales';
 import securityRoutes from '@/routes/security';
 
 const router = Router();
@@ -29,6 +30,7 @@ router.use('/inventory', inventoryRoutes);
 router.use('/customers', customersRoutes);
 router.use('/operation', operationRoutes);
 router.use('/cash-registers', cashRegistersRoutes);
+router.use('/sales', salesRoutes);
 
 // This 404 handler only covers requests that reach this router, pass
 // auth, but match none of its routes.

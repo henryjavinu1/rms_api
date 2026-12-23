@@ -4,6 +4,7 @@ import { validarJwt } from '@/middlewares/validar_jwt.middleware';
 import configRoutes from '@/routes/config';
 import customersRoutes from '@/routes/customers';
 import inventoryRoutes from '@/routes/inventory';
+import operationRoutes from '@/routes/operation';
 import securityRoutes from '@/routes/security';
 
 const router = Router();
@@ -25,6 +26,7 @@ router.use('/security', securityRoutes);
 router.use('/config', configRoutes);
 router.use('/inventory', inventoryRoutes);
 router.use('/customers', customersRoutes);
+router.use('/operation', operationRoutes);
 
 // This 404 handler only covers requests that reach this router, pass
 // auth, but match none of its routes.

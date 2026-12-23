@@ -4,6 +4,7 @@ import categoriesRoutes from '@/routes/inventory/categories.routes';
 import internalLocationsRoutes from '@/routes/inventory/internalLocations.routes';
 import modifierGroupsRoutes from '@/routes/inventory/modifierGroups.routes';
 import modifiersRoutes from '@/routes/inventory/modifiers.routes';
+import physicalTakeRoutes from '@/routes/inventory/physicalTake.routes';
 import productsRoutes from '@/routes/inventory/products.routes';
 import recipesRoutes from '@/routes/inventory/recipes.routes';
 import stockRoutes from '@/routes/inventory/stock.routes';
@@ -13,10 +14,9 @@ import warehouseTypesRoutes from '@/routes/inventory/warehouseTypes.routes';
 
 // This file aggregates every inventory-module sub-router. Mounted once as
 // `/inventory` from `src/routes/index.ts`, behind the global `validarJwt`
-// gate. Future PRs (physical-take, suppliers-core,
-// suppliers-contacts-banking, purchase-orders-receipts) each add one more
-// `router.use(...)` line here — same aggregation pattern as
-// `src/routes/config/index.ts`.
+// gate. Future PRs (suppliers-core, suppliers-contacts-banking,
+// purchase-orders-receipts) each add one more `router.use(...)` line here —
+// same aggregation pattern as `src/routes/config/index.ts`.
 const router = Router();
 
 router.use('/branch', branchRoutes);
@@ -30,5 +30,6 @@ router.use('/warehouse-types', warehouseTypesRoutes);
 router.use('/warehouses', warehousesRoutes);
 router.use('/internal-locations', internalLocationsRoutes);
 router.use('/stock', stockRoutes);
+router.use('/physical-takes', physicalTakeRoutes);
 
 export default router;

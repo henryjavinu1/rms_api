@@ -1,5 +1,11 @@
 import { query } from '@/helpers/db.helper';
 import {
+  ChangeOwnPasswordDto,
+  ResetUserPasswordDto,
+  SaveUserMenuAccessDto,
+  SetUserPinDto,
+} from '@/models/security/userSelfService.dto';
+import {
   CreateUserDto,
   GetUsersFiltersDto,
   SetUserStateDto,
@@ -60,6 +66,45 @@ export interface PsSetUserStateRow {
 
 export interface PsDeleteUserRow {
   o_id_user: string;
+}
+
+export interface PsChangeOwnPasswordRow {
+  o_id_user: string;
+}
+
+export interface PsResetUserPasswordRow {
+  o_id_user: string;
+  o_temp_password: string;
+}
+
+export interface PsSetUserPinRow {
+  o_id_user: string;
+}
+
+export interface PsSaveUserMenuAccessRow {
+  o_id_user: string;
+  o_total_assigned: number;
+}
+
+/** Row shape returned by `security.fn_get_user_menu_access` (RETURNS TABLE(id_menu_module uuid)). */
+export interface FnGetUserMenuAccessRow {
+  id_menu_module: string;
+}
+
+/** Row shape returned by `security.fn_get_user_menu_access_self` (RETURNS TABLE(code varchar)). */
+export interface FnGetUserMenuAccessSelfRow {
+  code: string;
+}
+
+/** Row shape returned by `security.fn_get_menu_catalog` (RETURNS TABLE). */
+export interface FnGetMenuCatalogRow {
+  id_menu_module: string;
+  code: string;
+  name: string;
+  icon: string | null;
+  id_parent: string | null;
+  path: string | null;
+  sort_order: number;
 }
 
 interface QueryRow<T> {
@@ -152,4 +197,85 @@ export async function deleteUser(idUser: string): Promise<PsDeleteUserRow> {
     [idUser],
   );
   return rows[0];
+}
+
+/**
+ * Self-service password change. `idUser` MUST come from `req.auth.idUser`
+ * (post-`validarJwt`) at the controller layer — this is the authenticated
+ * user changing their OWN password, never a third party's.
+ */
+export async function changeOwnPassword(
+  idUser: string,
+  dto: ChangeOwnPasswordDto,
+): Promise<PsChangeOwnPasswordRow> {
+  const rows = await query<PsChangeOwnPasswordRow>(
+    'SELECT * FROM security.ps_change_own_password($1, $2, $3)',
+    [idUser, dto.currentPassword, dto.newPassword],
+  );
+  return rows[0];
+}
+
+/** Admin-initiated reset for another user; `idUser` comes from the path param. */
+export async function resetUserPassword(
+  idUser: string,
+  dto: ResetUserPasswordDto,
+): Promise<PsResetUserPasswordRow> {
+  const rows = await query<PsResetUserPasswordRow>(
+    'SELECT * FROM security.ps_reset_user_password($1, $2)',
+    [idUser, dto.newPassword ?? null],
+  );
+  return rows[0];
+}
+
+export async function setUserPin(
+  idUser: string,
+  dto: SetUserPinDto,
+): Promise<PsSetUserPinRow> {
+  const rows = await query<PsSetUserPinRow>(
+    'SELECT * FROM security.ps_set_user_pin($1, $2)',
+    [idUser, dto.pinCode],
+  );
+  return rows[0];
+}
+
+/**
+ * `p_menu_module_ids` is `uuid[]` in SQL. The `pg` driver serializes a
+ * native JS string array into the Postgres array literal automatically
+ * when passed as a query parameter — no manual `ARRAY[...]::uuid[]`
+ * string-building or explicit cast needed. Verified against this
+ * project's `db.helper.query` (thin wrapper over `pg.Pool.query`).
+ */
+export async function saveUserMenuAccess(
+  idUser: string,
+  dto: SaveUserMenuAccessDto,
+): Promise<PsSaveUserMenuAccessRow> {
+  const rows = await query<PsSaveUserMenuAccessRow>(
+    'SELECT * FROM security.ps_save_user_menu_access($1, $2)',
+    [idUser, dto.menuModuleIds],
+  );
+  return rows[0];
+}
+
+export async function getUserMenuAccess(idUser: string): Promise<FnGetUserMenuAccessRow[]> {
+  return query<FnGetUserMenuAccessRow>(
+    'SELECT * FROM security.fn_get_user_menu_access($1)',
+    [idUser],
+  );
+}
+
+/**
+ * `idUser` MUST come from `req.auth.idUser` (post-`validarJwt`) at the
+ * controller layer — self menu access, never a third party's.
+ */
+export async function getUserMenuAccessSelf(
+  idUser: string,
+): Promise<FnGetUserMenuAccessSelfRow[]> {
+  return query<FnGetUserMenuAccessSelfRow>(
+    'SELECT * FROM security.fn_get_user_menu_access_self($1)',
+    [idUser],
+  );
+}
+
+export async function getMenuCatalog(): Promise<FnGetMenuCatalogRow[]> {
+  return query<FnGetMenuCatalogRow>('SELECT * FROM security.fn_get_menu_catalog()');
 }

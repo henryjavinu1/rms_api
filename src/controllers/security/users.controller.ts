@@ -1,6 +1,12 @@
 import { NextFunction, Request, Response } from 'express';
 import { fail, ok } from '@/helpers/response.helper';
 import {
+  ChangeOwnPasswordDto,
+  ResetUserPasswordDto,
+  SaveUserMenuAccessDto,
+  SetUserPinDto,
+} from '@/models/security/userSelfService.dto';
+import {
   CreateUserDto,
   GetUsersFiltersDto,
   SetUserStateDto,
@@ -100,6 +106,112 @@ export async function setState(req: Request, res: Response, next: NextFunction):
 export async function remove(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const result = await usersService.deleteUser(req.params.id);
+    res.json(ok(result));
+  } catch (err) {
+    handleError(err, res, next);
+  }
+}
+
+/**
+ * Self-service password change. `idUser` is taken from `req.auth.idUser`
+ * (populated by `validarJwt` from the signed JWT) — NEVER from the body
+ * or path. This is the only way to change YOUR OWN password; it cannot
+ * target a different user even if an `id`/`idUser` field is sent in the
+ * body, because that field is never read here.
+ */
+export async function changeOwnPassword(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const dto = req.body as ChangeOwnPasswordDto;
+  try {
+    const idUser = req.auth!.idUser;
+    const result = await usersService.changeOwnPassword(idUser, dto);
+    res.json(ok(result));
+  } catch (err) {
+    handleError(err, res, next);
+  }
+}
+
+/** Admin resets another user's password. `idUser` comes from the path param. */
+export async function resetPassword(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const dto = req.body as ResetUserPasswordDto;
+  try {
+    const result = await usersService.resetUserPassword(req.params.id, dto);
+    res.json(ok(result));
+  } catch (err) {
+    handleError(err, res, next);
+  }
+}
+
+export async function setPin(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const dto = req.body as SetUserPinDto;
+  try {
+    const result = await usersService.setUserPin(req.params.id, dto);
+    res.json(ok(result));
+  } catch (err) {
+    handleError(err, res, next);
+  }
+}
+
+export async function saveMenuAccess(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const dto = req.body as SaveUserMenuAccessDto;
+  try {
+    const result = await usersService.saveUserMenuAccess(req.params.id, dto);
+    res.json(ok(result));
+  } catch (err) {
+    handleError(err, res, next);
+  }
+}
+
+export async function getMenuAccess(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const result = await usersService.getUserMenuAccess(req.params.id);
+    res.json(ok(result));
+  } catch (err) {
+    handleError(err, res, next);
+  }
+}
+
+/**
+ * `idUser` is taken from `req.auth.idUser` (NOT from a path/body value) —
+ * returns the authenticated user's OWN menu access, never a third
+ * party's.
+ */
+export async function getMenuAccessSelf(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const idUser = req.auth!.idUser;
+    const result = await usersService.getUserMenuAccessSelf(idUser);
+    res.json(ok(result));
+  } catch (err) {
+    handleError(err, res, next);
+  }
+}
+
+export async function getMenuCatalog(
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const result = await usersService.getMenuCatalog();
     res.json(ok(result));
   } catch (err) {
     handleError(err, res, next);
